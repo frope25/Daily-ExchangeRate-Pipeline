@@ -1,0 +1,35 @@
+name: Daily exchange rate pipeline
+
+on:
+  schedule:
+    - cron: "0 17 * * 1-5"   # 17:00 UTC, Senin-Jumat
+  workflow_dispatch:          # tombol jalankan manual
+
+permissions:
+  contents: write             # izin untuk commit balik ke repositori
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+      - run: python extract.py
+      - run: python transform.py
+
+      - name: Commit data baru
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/raw data/clean/kurs.csv
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan data"
+          else
+            git commit -m "data: update kurs $(date -u +%F)"
+            git push
+          fi
