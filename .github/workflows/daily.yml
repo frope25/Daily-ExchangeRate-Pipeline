@@ -2,7 +2,7 @@ name: Daily exchange rate pipeline
 
 on:
   schedule:
-    - cron: "0 17 * * 1-5"   # 17:00 UTC, Senin-Jumat
+    - cron: "17 17 * * 1-5"   # 17:00 UTC, Senin-Jumat
   workflow_dispatch:          # tombol jalankan manual
 
 permissions:
