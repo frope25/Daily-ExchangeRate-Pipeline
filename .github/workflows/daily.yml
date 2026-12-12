@@ -21,7 +21,7 @@ jobs:
           python-version: "3.12"
 
       - run: pip install -r requirements.txt
-      - run: python extract.py; exit 1
+      - run: python extract.py
       - run: python transform.py
         if: ${{ !cancelled() }}
 
