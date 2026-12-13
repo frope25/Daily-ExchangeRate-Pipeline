@@ -139,6 +139,14 @@ Tidak ada tanggal hilang antara 2026-11-27 dan 2026-12-11
 
 **Trade-off:** A date listed by mistake creates a silent gap that catch-up never repairs. The list is hard-coded and ends in 2027; afterwards, closing days are requested anyway, the API returns the previous day's data and the same file is overwritten, which is harmless but wasteful. It needs yearly maintenance or automatic computation.
 
+## Limitations
+
+- **Storing data in Git only suits data this small.** A daily JSON file is about 0.6 KB, so ten years of business days (about 2,600 files) take only about 1.6 MB, and `kurs.csv` is expected to stay at a few MB. However, `kurs.csv` is rewritten and committed every day, so the repository history keeps growing, and Git is not designed for queries or many concurrent writers. *Possible improvement:* load the data into a database or data warehouse.
+- **No automated data validation yet.** Empty values, zeros or missing currencies would pass through into `kurs.csv` without warning. *Possible improvement:* simple checks (number of currencies, positive rates, dates never going backwards) before saving.
+- **No automated tests in the repository.** The important functions (retry, finding missing dates, partial failure) were tested with local scripts that are not uploaded, and GitHub Actions does not run tests before new code is used. *Possible improvement:* add the tests to the repository and run them first in the workflow (CI).
+- **USD is the only base currency.** Users who need another base, such as EUR or IDR, have to compute cross rates themselves, and the base cannot be chosen through a command-line argument. *Possible improvement:* add a `--base` option.
+- **The holiday list ends in 2027.** After that, TARGET closing days are not recognised and are still requested from the API; this is harmless (the same file is overwritten) but wasteful, as explained in decision 4. *Possible improvement:* compute Good Friday and Easter Monday automatically, or detect holidays from the API response.
+
 ---
 # Daily Exchange Rate Pipeline (Bahasa Indonesia)
 
@@ -278,3 +286,12 @@ Tidak ada tanggal hilang antara 2026-11-27 dan 2026-12-11
 **Alasan:** ECB menerbitkan kurs referensi pada setiap hari kerja TARGET. Hari libur pegawai ECB, seperti Hari Kenaikan Yesus Kristus, Hari Persatuan Jerman, serta 24 dan 31 Desember, adalah daftar lain yang lebih panjang. Daftar awal yang berdasarkan libur pegawai ternyata salah: pemeriksaan ke API menunjukkan kurs tersedia untuk 24 dan 31 Desember 2025, 29 Mei 2025, 9 Juni 2025, dan 3 Oktober 2025, sedangkan 1 Mei 2025 dan 1 Januari 2026 mengembalikan data hari sebelumnya.
 
 **Yang dikorbankan:** Tanggal yang salah masuk daftar menciptakan kekosongan diam-diam yang tidak akan pernah ditambal catch-up. Daftar ini ditulis langsung di kode dan berakhir di 2027; setelah itu, hari penutupan tetap diminta, API mengembalikan data hari sebelumnya, dan file yang sama ditimpa. Tidak berbahaya, tetapi boros. Daftar ini perlu dipelihara setiap tahun atau dihitung otomatis.
+
+## Keterbatasan
+
+- **Penyimpanan di Git hanya cocok untuk data sekecil ini.** Satu file JSON harian berukuran sekitar 0,6 KB, jadi sepuluh tahun hari kerja (sekitar 2.600 file) hanya sekitar 1,6 MB, dan `kurs.csv` diperkirakan hanya beberapa MB. Namun `kurs.csv` ditulis ulang dan di-commit setiap hari sehingga riwayat repositori terus bertambah, dan Git tidak dirancang untuk kueri atau banyak penulis sekaligus. *Perbaikan yang mungkin:* memuat data ke database atau gudang data.
+- **Belum ada validasi data otomatis.** Nilai kosong, nol, atau mata uang yang hilang akan lolos dan masuk ke `kurs.csv` tanpa peringatan. *Perbaikan yang mungkin:* pemeriksaan sederhana (jumlah mata uang, nilai positif, tanggal tidak mundur) sebelum menyimpan.
+- **Pengujian otomatis belum ada di repositori.** Fungsi penting (retry, pencarian tanggal hilang, gagal parsial) diuji dengan skrip lokal yang tidak ikut diunggah, dan GitHub Actions tidak menjalankan tes sebelum kode baru dipakai. *Perbaikan yang mungkin:* memasukkan tes ke repositori dan menjalankannya lebih dulu di workflow (CI).
+- **Hanya USD sebagai mata uang dasar.** Pengguna yang membutuhkan base lain, seperti EUR atau IDR, harus menghitung kurs silang sendiri, dan base belum bisa dipilih lewat argumen perintah. *Perbaikan yang mungkin:* menambahkan opsi `--base`.
+- **Daftar hari libur berakhir di 2027.** Setelah itu, hari penutupan TARGET tidak dikenali dan tetap diminta ke API; hasilnya tidak berbahaya (file yang sama ditimpa) tetapi boros, seperti dijelaskan di keputusan 4. *Perbaikan yang mungkin:* menghitung Jumat Agung dan Senin Paskah secara otomatis, atau mengenali hari libur dari respons API.
+  
