@@ -46,6 +46,41 @@ Daily-ExchangeRate-Pipeline/
 ├── requirements.txt      # Python dependencies
 └── transform.py          # Turns all files in data/raw/ into a tidy table
 ```
+
+## Design decisions
+
+### 1. Catch-up window of 14 days, ending yesterday (UTC)
+
+**Decision:** Daily mode fetches `latest`, then checks the 14 days up to yesterday (UTC) for missing business days (skipping TARGET closing days) and fills the gaps.
+
+**Rationale:** Scheduled runs can be late or skipped (this happened during the first days), so every run repairs what earlier runs missed. A fixed window is used instead of "since the last file": if a Tuesday run is missed but Wednesday succeeds, a "since last file" rule would never revisit Tuesday. The window ends yesterday because today is handled by `latest`; asking for today before the ECB publishes (~16:00 CET) only returns yesterday's data. UTC keeps the laptop and the GitHub runner in agreement about what "today" means.
+
+**Trade-off:** Gaps older than 14 days are not repaired automatically and need a manual backfill (`--start` / `--end`). If today's `latest` fails, today is repaired by a later run, not immediately.
+
+### 2. Retry only transient errors, with exponential backoff and jitter
+
+**Decision:** A request is retried (up to 5 attempts, waiting about 2, 4, 8 and 16 seconds) only for network errors, timeouts and HTTP 408, 429, 500, 502, 503 and 504. Other client errors, such as 404, fail immediately.
+
+**Rationale:** Transient failures usually resolve by themselves, while retrying a permanent error only wastes time. Growing waits give an overloaded server time to recover, and a small random jitter prevents many clients from retrying at the same moment.
+
+**Trade-off:** A failing request costs about 30 seconds of waiting, and up to about 3 minutes if the server hangs until the 30-second timeout. Retrying does not help during a long outage; the following scheduled runs repair the gap through catch-up.
+
+### 3. Partial failure: keep what succeeded, keep the run red
+
+**Decision:** Each date is fetched independently and failures are collected instead of aborting. After two consecutive failures the remaining dates are skipped (a circuit breaker). `extract.py` exits with code 1 if anything failed, but the transform and commit steps still run (`if: ${{ !cancelled() }}`).
+
+**Rationale:** By default GitHub Actions skips later steps after a failure, and the runner's files are lost when the job ends. Without this decision, one failed date would discard every date that succeeded. Keeping the run red keeps the failure visible. A deliberate failure test confirmed it: a deleted data file was restored by the bot commit even though `extract.py` exited with code 1.
+
+**Trade-off:** Data committed during a failed run can be incomplete. The circuit breaker can also stop too early: if the first two dates fail for date-specific reasons while the API is healthy, the dates behind them are skipped, and the same could repeat on every run.
+
+### 4. TARGET closing days as the holiday list, verified with real data
+
+**Decision:** The holiday list used by catch-up contains the TARGET closing days (New Year's Day, Good Friday, Easter Monday, Labour Day, 25 and 26 December) for 2026 and 2027.
+
+**Rationale:** The ECB publishes reference rates on every TARGET business day. ECB staff holidays, such as Ascension Day, German Unity Day, 24 and 31 December, are a different and longer list. An initial list based on staff holidays turned out to be wrong: a probe against the API showed rates exist for 24 and 31 December 2025, 29 May 2025, 9 June 2025 and 3 October 2025, while 1 May 2025 and 1 January 2026 returned the previous day's data.
+
+**Trade-off:** A date listed by mistake creates a silent gap that catch-up never repairs. The list is hard-coded and ends in 2027; afterwards, closing days are requested anyway, the API returns the previous day's data and the same file is overwritten, which is harmless but wasteful. It needs yearly maintenance or automatic computation.
+
 ---
 # Daily Exchange Rate Pipeline (Bahasa Indonesia)
 
@@ -94,3 +129,36 @@ Daily-ExchangeRate-Pipeline/
 └── transform.py          # Mengubah semua file di data/raw/ menjadi tabel rapi
 ```
 
+## Keputusan Desain
+
+### 1. Catch-up dengan jendela 14 hari, berakhir kemarin (UTC)
+
+**Keputusan:** Mode harian mengambil `latest`, lalu memeriksa 14 hari ke belakang hingga kemarin (UTC) untuk mencari hari kerja yang hilang (hari penutupan TARGET dilewati), dan mengisi kekosongan itu.
+
+**Alasan:** Jadwal GitHub Actions bisa terlambat atau terlewat (ini terjadi pada hari-hari pertama), jadi setiap run memperbaiki apa yang terlewat oleh run sebelumnya. Jendela tetap dipakai, bukan aturan "sejak file terakhir": kalau run hari Selasa terlewat tetapi run hari Rabu berhasil, aturan "sejak file terakhir" tidak akan pernah memeriksa Selasa lagi. Jendelanya berakhir kemarin karena hari ini ditangani oleh `latest`; meminta data hari ini sebelum ECB menerbitkannya (sekitar pukul 16.00 CET) hanya akan menghasilkan data kemarin. UTC dipakai agar laptop dan runner GitHub sepakat tentang arti "hari ini".
+
+**Yang dikorbankan:** Kekosongan yang lebih tua dari 14 hari tidak ditambal otomatis dan perlu diisi manual dengan backfill (`--start` / `--end`). Kalau `latest` hari ini gagal, hari ini baru ditambal oleh run berikutnya, bukan seketika.
+
+### 2. Retry hanya untuk error sementara, dengan backoff dan jitter
+
+**Keputusan:** Permintaan diulang (maksimal 5 percobaan, dengan jeda sekitar 2, 4, 8, dan 16 detik) hanya untuk error jaringan, timeout, dan status HTTP 408, 429, 500, 502, 503, serta 504. Error klien lain, seperti 404, langsung gagal.
+
+**Alasan:** Gangguan sementara biasanya hilang sendiri, sedangkan mengulang error permanen hanya membuang waktu. Jeda yang makin panjang memberi waktu bagi server yang kewalahan untuk pulih, dan jitter acak yang kecil mencegah banyak klien mencoba ulang pada detik yang sama.
+
+**Yang dikorbankan:** Satu permintaan yang gagal menghabiskan sekitar 30 detik untuk menunggu, dan bisa sampai sekitar 3 menit kalau server menggantung hingga batas waktu 30 detik. Retry tidak membantu saat gangguan berlangsung lama; run-run terjadwal berikutnya yang memperbaiki kekosongannya lewat catch-up.
+
+### 3. Gagal parsial: yang berhasil tetap tersimpan, run tetap merah
+
+**Keputusan:** Setiap tanggal diambil secara terpisah, dan kegagalan dicatat alih-alih menghentikan seluruh proses. Setelah dua kegagalan berturut-turut, sisa tanggal dilewati (circuit breaker). `extract.py` keluar dengan kode 1 jika ada yang gagal, tetapi langkah transform dan commit tetap berjalan (`if: ${{ !cancelled() }}`).
+
+**Alasan:** Secara bawaan, GitHub Actions melewati langkah-langkah berikutnya setelah sebuah langkah gagal, dan file di runner hilang saat job selesai. Tanpa keputusan ini, satu tanggal yang gagal akan membuang semua tanggal yang sudah berhasil. Status run yang tetap merah menjaga kegagalan tetap terlihat. Uji kegagalan yang disengaja membuktikannya: file data yang dihapus dipulihkan oleh commit bot walaupun `extract.py` keluar dengan kode 1.
+
+**Yang dikorbankan:** Data yang ter-commit pada run yang gagal bisa tidak lengkap. Circuit breaker juga bisa berhenti terlalu dini: kalau dua tanggal pertama gagal karena alasan khusus tanggal itu sementara API sehat, tanggal-tanggal sesudahnya dilewati, dan hal yang sama bisa terulang di setiap run.
+
+### 4. Daftar libur dari TARGET closing days, diuji dengan data nyata
+
+**Keputusan:** Daftar libur yang dipakai catch-up berisi hari penutupan TARGET (Tahun Baru, Jumat Agung, Senin Paskah, Hari Buruh, serta 25 dan 26 Desember) untuk 2026 dan 2027.
+
+**Alasan:** ECB menerbitkan kurs referensi pada setiap hari kerja TARGET. Hari libur pegawai ECB, seperti Hari Kenaikan Yesus Kristus, Hari Persatuan Jerman, serta 24 dan 31 Desember, adalah daftar lain yang lebih panjang. Daftar awal yang berdasarkan libur pegawai ternyata salah: pemeriksaan ke API menunjukkan kurs tersedia untuk 24 dan 31 Desember 2025, 29 Mei 2025, 9 Juni 2025, dan 3 Oktober 2025, sedangkan 1 Mei 2025 dan 1 Januari 2026 mengembalikan data hari sebelumnya.
+
+**Yang dikorbankan:** Tanggal yang salah masuk daftar menciptakan kekosongan diam-diam yang tidak akan pernah ditambal catch-up. Daftar ini ditulis langsung di kode dan berakhir di 2027; setelah itu, hari penutupan tetap diminta, API mengembalikan data hari sebelumnya, dan file yang sama ditimpa. Tidak berbahaya, tetapi boros. Daftar ini perlu dipelihara setiap tahun atau dihitung otomatis.
