@@ -47,6 +47,64 @@ Daily-ExchangeRate-Pipeline/
 └── transform.py          # Turns all files in data/raw/ into a tidy table
 ```
 
+## How to Run
+
+### Prerequisites
+
+- Python 3.12 (the version used on GitHub Actions; other versions are untested)
+- Git (optional, only if you use `git clone`)
+
+### Setup
+
+```bash
+git clone https://github.com/frope25/Daily-ExchangeRate-Pipeline.git
+cd Daily-ExchangeRate-Pipeline
+
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Run all following commands from the project root, because `data/raw` and `data/clean` are created relative to the folder where you run the command.
+
+### Running
+
+**Daily mode**: fetches the latest rates, then fills in missing business days within the last 14 days.
+
+```bash
+python extract.py
+```
+
+**Backfill**: fetches rates for a specific date range (weekends are skipped). Both options must be given together.
+
+```bash
+python extract.py --start 2026-11-01 --end 2026-11-27
+```
+
+**Transform**: combines all files in `data/raw/` into one table. Run it after `extract.py`.
+
+```bash
+python transform.py
+```
+
+All commands are safe to run repeatedly: the same files are simply overwritten with the same content.
+
+### Output
+
+| Command | Output |
+|---|---|
+| `python extract.py` | `data/raw/rates_<date>_USD.json`, one JSON file per data date |
+| `python extract.py --start ... --end ...` | The same files, for every business day in the range |
+| `python transform.py` | `data/clean/kurs.csv` (in the repository) and `data/clean/kurs.parquet` (local only, not committed) |
+
+Example output of daily mode:
+
+```
+Tidak ada tanggal hilang antara 2026-11-27 dan 2026-12-11
+1 request, 1 file: data/raw/rates_2026-12-11_USD.json
+0 tanggal ditambal
+```
+
 ## Design decisions
 
 ### 1. Catch-up window of 14 days, ending yesterday (UTC)
@@ -127,6 +185,64 @@ Daily-ExchangeRate-Pipeline/
 ├── extract.py            # Mengambil kurs: mode harian (latest + catch-up), backfill, retry
 ├── requirements.txt      # Dependensi Python
 └── transform.py          # Mengubah semua file di data/raw/ menjadi tabel rapi
+```
+
+## Cara Menjalankan
+
+### Prasyarat
+
+- Python 3.12 (versi yang dipakai di GitHub Actions; versi lain belum diuji)
+- Git (opsional, hanya kalau memakai `git clone`)
+
+### Persiapan
+
+```bash
+git clone https://github.com/frope25/Daily-ExchangeRate-Pipeline.git
+cd Daily-ExchangeRate-Pipeline
+
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Jalankan semua perintah berikutnya dari folder utama proyek, karena `data/raw` dan `data/clean` dibuat relatif terhadap folder tempat perintah dijalankan.
+
+### Menjalankan
+
+**Mode harian**: mengambil kurs terbaru (`latest`), lalu menambal hari kerja yang hilang dalam 14 hari terakhir.
+
+```bash
+python extract.py
+```
+
+**Backfill**: mengambil kurs untuk rentang tanggal tertentu (Sabtu dan Minggu dilewati). Kedua opsi harus diisi bersamaan.
+
+```bash
+python extract.py --start 2026-11-01 --end 2026-11-27
+```
+
+**Transform**: menggabungkan semua file di `data/raw/` menjadi satu tabel. Jalankan setelah `extract.py`.
+
+```bash
+python transform.py
+```
+
+Semua perintah aman dijalankan berulang kali: file yang sama hanya ditimpa dengan isi yang sama.
+
+### Hasil
+
+| Perintah | Hasil |
+|---|---|
+| `python extract.py` | `data/raw/rates_<tanggal>_USD.json`, satu file JSON per tanggal data |
+| `python extract.py --start ... --end ...` | File yang sama, untuk setiap hari kerja dalam rentang |
+| `python transform.py` | `data/clean/kurs.csv` (di repositori) dan `data/clean/kurs.parquet` (hanya di mesin lokal, tidak di-commit) |
+
+Contoh keluaran mode harian:
+
+```
+Tidak ada tanggal hilang antara 2026-11-27 dan 2026-12-11
+1 request, 1 file: data/raw/rates_2026-12-11_USD.json
+0 tanggal ditambal
 ```
 
 ## Keputusan Desain
