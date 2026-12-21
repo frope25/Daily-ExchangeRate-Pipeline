@@ -147,6 +147,10 @@ Tidak ada tanggal hilang antara 2026-11-27 dan 2026-12-11
 - **USD is the only base currency.** Users who need another base, such as EUR or IDR, have to compute cross rates themselves, and the base cannot be chosen through a command-line argument. *Possible improvement:* add a `--base` option.
 - **The holiday list ends in 2027.** After that, TARGET closing days are not recognised and are still requested from the API; this is harmless (the same file is overwritten) but wasteful, as explained in decision 4. *Possible improvement:* compute Good Friday and Easter Monday automatically, or detect holidays from the API response.
 
+## License
+
+MIT. See [LICENSE](LICENSE).
+
 ---
 # Daily Exchange Rate Pipeline (Bahasa Indonesia)
 
@@ -295,3 +299,6 @@ Tidak ada tanggal hilang antara 2026-11-27 dan 2026-12-11
 - **Hanya USD sebagai mata uang dasar.** Pengguna yang membutuhkan base lain, seperti EUR atau IDR, harus menghitung kurs silang sendiri, dan base belum bisa dipilih lewat argumen perintah. *Perbaikan yang mungkin:* menambahkan opsi `--base`.
 - **Daftar hari libur berakhir di 2027.** Setelah itu, hari penutupan TARGET tidak dikenali dan tetap diminta ke API; hasilnya tidak berbahaya (file yang sama ditimpa) tetapi boros, seperti dijelaskan di keputusan 4. *Perbaikan yang mungkin:* menghitung Jumat Agung dan Senin Paskah secara otomatis, atau mengenali hari libur dari respons API.
   
+## Lisensi
+
+MIT. Lihat [LICENSE](LICENSE).
